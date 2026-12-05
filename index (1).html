@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus Lost &amp; Found</title>
+<style>
+:root{--ink:#17153b;--violet:#5b3df5;--coral:#ff5c6c;--sun:#ffc93c;--mint:#8ce9c4;--paper:#fff8ec}
+*{box-sizing:border-box}[hidden]{display:none!important}html{scroll-behavior:smooth}
+body{margin:0;font-family:'Trebuchet MS',system-ui,sans-serif;color:var(--ink);background:var(--paper) radial-gradient(#e9dcc3 1px,transparent 1px) 0 0/20px 20px}
+header{background:linear-gradient(120deg,var(--violet),#a03df0 55%,var(--coral));color:#fff;padding:28px 16px;border-bottom:4px solid var(--ink)}
+.wrap,main,footer{max-width:960px;margin:auto}main{padding:20px 16px}footer{padding:16px;font-size:.9rem}
+h1{margin:0;font-size:clamp(2rem,7vw,3.2rem);text-shadow:3px 3px 0 var(--ink)}
+nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+button{font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--ink);border-radius:30px;padding:10px 18px;background:var(--violet);color:#fff;box-shadow:3px 3px 0 var(--ink)}
+button:active{transform:translate(2px,2px)}nav button,.alt{background:#fff;color:var(--ink)}nav button[aria-current]{background:var(--sun)}
+.card{background:#fff;border:2px solid var(--ink);border-radius:16px;padding:16px;margin-bottom:18px;box-shadow:5px 5px 0 var(--ink);overflow-wrap:anywhere}
+.stats{display:flex;gap:12px}.stats .card{flex:1;text-align:center;padding:10px}.stats b{display:block;font-size:2rem}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.row>*{flex:1;min-width:140px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}.grid .card{margin:0}
+.pair>.card{min-width:230px;align-self:stretch}
+label{display:block;font-weight:700;margin-top:10px}
+input,select,textarea{width:100%;padding:10px;margin-top:4px;font:inherit;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.icon{font-size:2rem}.tag{float:right;padding:4px 12px;border:2px solid var(--ink);border-radius:6px;font-size:.75rem;font-weight:800;text-transform:uppercase;transform:rotate(5deg)}
+.Lost{background:var(--coral)}.Found{background:var(--sun)}.Returned{background:var(--mint)}
+small{color:#55527a}meter{width:100%;height:20px}.note{background:#fff1c2}.ok{background:#c9f7e3}.form{max-width:560px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>🔎 Campus Lost &amp; Found</h1>
+  <p>Lost something? Found something? Let's get it home.</p>
+  <nav>
+    <button data-view="home">🏠 Browse</button>
+    <button data-view="report">📝 Report item</button>
+    <button data-view="matches">🎯 Matches</button>
+    <button data-view="help">❓ How it works</button>
+  </nav>
+</div></header>
+<main>
+  <div class="card note">Demo version: reports are saved only in this browser and are not shared with other people.</div>
+  <div id="message" class="card ok" role="status" hidden></div>
+
+  <section id="home">
+    <h2>Browse reports</h2>
+    <div class="stats" id="stats"></div>
+    <form class="card row" id="filters">
+      <label>Keyword<input name="text" type="search"></label>
+      <label>Category<select name="category"></select></label>
+      <label>Location<select name="location"></select></label>
+      <label>Status<select name="status"></select></label>
+    </form>
+    <p id="count"></p>
+    <div class="grid" id="items"></div>
+    <p><button id="sample">Load sample data</button> <button class="alt" id="export">Export CSV</button></p>
+  </section>
+
+  <section id="report">
+    <h2>Report an item</h2>
+    <form class="card form" id="reportForm">
+      <label>I have…<select name="type"><option value="lost">Lost an item</option><option value="found">Found an item</option></select></label>
+      <label>Item name<input name="name" required maxlength="80"></label>
+      <label>Category<select name="category"></select></label>
+      <label>Description (colour, brand, marks; no ID numbers)<textarea name="description" rows="3" required maxlength="500"></textarea></label>
+      <label>Location<select name="location"></select></label>
+      <label>Date lost / found<input name="date" type="date" required></label>
+      <label>Contact (email or phone)<input name="contact" required maxlength="100"></label>
+      <p><button>Submit report</button></p>
+    </form>
+  </section>
+
+  <section id="matches"><h2>Possible matches</h2><div id="matchList"></div></section>
+
+  <section id="help">
+    <h2>How it works</h2>
+    <div class="grid">
+      <div class="card"><span class="icon">📝</span><h3>1. Report</h3><p>Add what you lost or found, with where and when.</p></div>
+      <div class="card"><span class="icon">🎯</span><h3>2. Match</h3><p>Reports are compared by category, words, location and date.</p></div>
+      <div class="card"><span class="icon">🤝</span><h3>3. Return</h3><p>Contact the person, check ownership, then confirm the return.</p></div>
+    </div>
+  </section>
+</main>
+<footer>Smart Campus Lost-and-Found · Student project prototype</footer>
+
+<script>
+const CATEGORIES = ["ID Card","Books","Water Bottle","Keys","Electronics","Bag","Clothing","Other"];
+const LOCATIONS = ["Library","Canteen","Classroom Block","Laboratory","Hostel","Sports Ground","Parking","Auditorium","Other"];
+const STATUSES = ["Lost","Found","Returned"];
+const ICONS = {"ID Card":"🪪","Books":"📚","Water Bottle":"🧴","Keys":"🔑","Electronics":"🎧","Bag":"🎒","Clothing":"🧥","Other":"📦"};
+const STOP = new Set("a an the and or of in on at with my is it to near has was i lost found one".split(" "));
+const KEY = "campusLostFound";
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const options = (list, first) => (first ? `<option value="">${first}</option>` : "") + list.map(v => `<option>${v}</option>`).join("");
+const isoDay = (ago = 0) => { const d = new Date(); d.setDate(d.getDate() - ago);
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+
+let items = [];
+try { const saved = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(saved)) items = saved; } catch (e) {}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(items)); }
+  catch (e) { say("This browser blocked saving. Data will be lost when you close the page."); }
+}
+function say(text) { $("message").textContent = text; $("message").hidden = !text; }
+function add(type, name, category, description, location, date, contact) {
+  const id = items.reduce((m, i) => Math.max(m, i.id), 0) + 1;
+  items.push({id, type, name, category, description, location, date, contact,
+              status: type === "lost" ? "Lost" : "Found", match: null});
+}
+
+const words = i => new Set((`${i.name} ${i.description}`.toLowerCase().match(/[a-z0-9]+/g) || [])
+  .filter(w => !STOP.has(w)).map(w => w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
+
+function score(lost, found) {
+  const gap = Math.round((new Date(found.date) - new Date(lost.date)) / 86400000);
+  if (lost.category !== found.category || gap < 0) return null;
+  let points = 30; const why = ["same category"];
+  const a = words(lost), b = words(found), shared = [...a].filter(w => b.has(w));
+  if (shared.length) { points += Math.round(40 * shared.length / Math.min(a.size, b.size)); why.push("common words: " + shared.join(", ")); }
+  if (lost.location === found.location) { points += 20; why.push("same location"); }
+  if (gap <= 7) { points += 10; why.push(`found ${gap} day(s) after loss`); }
+  return points >= 50 ? {points, why: why.join("; "), lost, found} : null;
+}
+
+function card(i, controls = "") {
+  return `<div class="card"><span class="tag ${i.status}">${i.status}</span><span class="icon">${ICONS[i.category] || "📦"}</span>
+    <h3>${esc(i.name)}</h3><small>#${i.id} · ${i.type === "lost" ? "Lost" : "Found"} report · ${esc(i.category)}<br>📍 ${esc(i.location)} · 📅 ${esc(i.date)}</small>
+    <p>${esc(i.description)}</p><p>✉️ ${esc(i.contact)}</p>${controls}</div>`;
+}
+
+function render() {
+  $("stats").innerHTML = STATUSES.map(s => `<div class="card ${s}"><b>${items.filter(i => i.status === s).length}</b>${s}</div>`).join("");
+  const f = $("filters").elements, terms = f.text.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = items.filter(i =>
+    ["category","location","status"].every(k => !f[k].value || i[k] === f[k].value) &&
+    terms.every(t => `${i.name} ${i.description}`.toLowerCase().includes(t))
+  ).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  $("count").textContent = `${shown.length} result(s)`;
+  $("items").innerHTML = shown.map(i => card(i, `<label>Status<select data-id="${i.id}">${
+    STATUSES.map(s => `<option${s === i.status ? " selected" : ""}>${s}</option>`).join("")}</select></label>`)).join("")
+    || `<div class="card">🕵️ Nothing here yet. Report an item or load sample data.</div>`;
+  $("sample").hidden = items.length > 0;
+
+  const open = type => items.filter(i => i.type === type && i.status !== "Returned");
+  const found = open("found");
+  const pairs = open("lost").flatMap(l => found.map(x => score(l, x))).filter(Boolean).sort((a, b) => b.points - a.points);
+  $("matchList").innerHTML = pairs.map(p => `<div class="card"><b>🎯 Match score ${p.points}/100</b>
+    <meter max="100" value="${p.points}"></meter><small>${esc(p.why)}</small>
+    <div class="row pair">${card(p.lost)}${card(p.found)}</div>
+    <button data-lost="${p.lost.id}" data-found="${p.found.id}">Confirm returned to owner</button></div>`).join("")
+    || `<div class="card">No possible matches yet.</div>`;
+}
+
+function show(view) {
+  document.querySelectorAll("main section").forEach(s => s.hidden = s.id !== view);
+  document.querySelectorAll("nav button").forEach(b =>
+    b.dataset.view === view ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+}
+
+const form = $("reportForm");
+for (const f of [form, $("filters")]) {
+  const first = f.id === "filters" ? "All" : "";
+  f.elements.category.innerHTML = options(CATEGORIES, first);
+  f.elements.location.innerHTML = options(LOCATIONS, first);
+}
+$("filters").elements.status.innerHTML = options(STATUSES, "All");
+form.elements.date.max = form.elements.date.value = isoDay();
+
+document.querySelector("nav").addEventListener("click", e => {
+  if (e.target.dataset.view) { say(""); show(e.target.dataset.view); }
+});
+$("filters").addEventListener("input", render);
+$("filters").addEventListener("submit", e => e.preventDefault());
+
+form.addEventListener("submit", e => {
+  e.preventDefault();
+  const v = Object.fromEntries([...new FormData(form)].map(([k, x]) => [k, x.trim()]));
+  if (!v.name || !v.description || !v.contact) return say("Please fill in every field.");
+  if (v.date > isoDay()) return say("The date cannot be in the future.");
+  say("Report saved. Check below for matches.");
+  add(v.type, v.name, v.category, v.description, v.location, v.date, v.contact);
+  save(); render(); show("matches");
+  form.reset(); form.elements.date.value = isoDay();
+  scrollTo(0, 0);
+});
+
+$("items").addEventListener("change", e => {
+  const item = items.find(i => i.id === Number(e.target.dataset.id));
+  if (!item) return;
+  const status = e.target.value;
+  if (item.match && status !== "Returned") {   // reopening unlinks both reports
+    const other = items.find(i => i.id === item.match);
+    other.status = other.type === "lost" ? "Lost" : "Found";
+    other.match = item.match = null;
+  }
+  item.status = status; say("Status updated."); save(); render();
+});
+
+$("matchList").addEventListener("click", e => {
+  const {lost, found} = e.target.dataset;
+  if (!lost || !confirm("Has the owner received this item?")) return;
+  const a = items.find(i => i.id === Number(lost)), b = items.find(i => i.id === Number(found));
+  a.status = b.status = "Returned"; a.match = b.id; b.match = a.id;
+  say("Marked as returned."); save(); render();
+});
+
+$("sample").addEventListener("click", () => {
+  [["lost","Blue water bottle","Water Bottle","Blue steel bottle with a mountain sticker","Library",3],
+   ["found","Steel bottle","Water Bottle","Blue bottle, sticker of a mountain on side","Library",2],
+   ["lost","Room keys","Keys","Two keys on a red keychain","Hostel",5],
+   ["found","Bunch of keys","Keys","Keys with red keychain","Canteen",4]]
+  .forEach(([t, n, c, d, l, ago]) => add(t, n, c, d, l, isoDay(ago), "student@example.edu"));
+  save(); render();
+});
+
+$("export").addEventListener("click", () => {
+  const cols = ["id","type","name","category","description","location","date","contact","status","match"];
+  const cell = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+  const csv = [cols.join(","), ...items.map(i => cols.map(c => cell(i[c])).join(","))].join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"}));
+  link.download = "lost_and_found.csv"; link.click(); URL.revokeObjectURL(link.href);
+});
+
+render(); show("home");
+</script>
+</body>
+</html>
